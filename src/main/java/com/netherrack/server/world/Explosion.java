@@ -54,6 +54,15 @@ public final class Explosion {
             BlockID.WATER, BlockID.FLOWING_WATER, BlockID.LAVA, BlockID.FLOWING_LAVA,
             BlockID.FIRE, BlockID.SOUL_FIRE);
 
+    /**
+     * Nukkit's liquids never drop themselves, and its flowing fluid would refill the space a
+     * blast cleared. Netherrack has no liquid simulation yet, so a removed fluid would leave a
+     * permanent hole: the blast spends its normal little bit of force crossing them, but leaves
+     * water and lava where they are.
+     */
+    private static final Set<String> LIQUIDS = Set.of(
+            BlockID.WATER, BlockID.FLOWING_WATER, BlockID.LAVA, BlockID.FLOWING_LAVA);
+
     private static final Set<String> UNBREAKABLE = Set.of(
             BlockID.BEDROCK, BlockID.INVISIBLE_BEDROCK, BlockID.BARRIER,
             BlockID.COMMAND_BLOCK, BlockID.CHAIN_COMMAND_BLOCK, BlockID.REPEATING_COMMAND_BLOCK);
@@ -151,6 +160,9 @@ public final class Explosion {
                         // Even blocks that don't resist at all, like TNT, stay in the path:
                         // Nukkit still breaks them, it just doesn't spend force doing so.
                         force -= (resistance(block) / 5 + 0.3) * STEP;
+                        if (LIQUIDS.contains(block.getIdentifier())) {
+                            continue; // no liquid item, and no way for Netherrack to refill it
+                        }
                         if (force > 0) {
                             affected.add(Vector3i.from(x, y, z));
                         }

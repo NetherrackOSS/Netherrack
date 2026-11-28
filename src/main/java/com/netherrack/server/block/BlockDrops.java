@@ -12,8 +12,8 @@ import java.util.Set;
 /**
  * What blocks drop when players break them in survival. Most drop their own item - the item
  * that places them, which usually shares their name. Some drop another, like grass dropping
- * dirt and stone dropping cobblestone, and some drop nothing: glass, leaves, ice and plain
- * grasses. A block that needs a tool of some tier to harvest, like stone or ores, drops
+ * dirt and stone dropping cobblestone, and some drop nothing: glass, leaves, ice, liquids and
+ * plain grasses. A block that needs a tool of some tier to harvest, like stone or ores, drops
  * nothing broken without one. A double slab drops two slabs, and a door, bed or tall plant
  * drops once, from its lower half or foot. Beds and banners drop in the color they kept, and
  * banners with their patterns. Ores drop the least they can, since nothing gives
@@ -65,6 +65,7 @@ public final class BlockDrops {
             "minecraft:ice", "minecraft:packed_ice", "minecraft:blue_ice", "minecraft:frosted_ice",
             "minecraft:short_grass", "minecraft:tall_grass", "minecraft:fern", "minecraft:large_fern",
             "minecraft:seagrass", "minecraft:deadbush", "minecraft:vine", "minecraft:fire", "minecraft:soul_fire",
+            "minecraft:water", "minecraft:flowing_water", "minecraft:lava", "minecraft:flowing_lava",
             "minecraft:cake", "minecraft:cave_vines", "minecraft:budding_amethyst", "minecraft:mob_spawner",
             "minecraft:turtle_egg", "minecraft:frog_spawn");
 
