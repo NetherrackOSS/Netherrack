@@ -49,10 +49,11 @@
 
 ### Fixed
 - **TNT no longer blows up the water:** like Nukkit's liquids, water and lava now drop nothing, so
-  a blast can't turn a water block into a cursed water-block item. Since Netherrack has no flowing
-  liquid simulation to refill a hole, explosions leave fluids in place even while they break the
-  blocks around them. TNT still detonates in water, but the water muffles player damage as Nukkit's
-  `EntityExplosive` rule does.
+  a blast can't turn a water block into a cursed water-block item. TNT that detonates while in
+  water now breaks no blocks, starts no chain reactions and hurts nobody; it only shows the
+  explosion sound and particles. Nukkit's `Explosion.explodeA()` uses an `isInsideOfWater` check to
+  muffle damage, and Netherrack extends that same check to the block-breaking phase because it has
+  no liquid flow to refill a hole.
 - **Difficulty didn't change survival:** starvation and natural healing were hardcoded to easy no
   matter what `/difficulty` or `server.properties` said. Hunger no longer drains on peaceful,
   starvation stops at 10 health on easy and 1 on normal, hard can starve a player to death, and

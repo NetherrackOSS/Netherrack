@@ -337,7 +337,9 @@ include:
 - Furnace, stonecutter, and smithing screens and their interactions are not implemented.
 - Death drops landing in unloaded chunks or the void are untested.
 - TNT lights only from flint and steel or a fire charge; redstone, fire spread and dispensers are
-  not wired up, and real-client fuse/blast feel is untested.
+  not wired up, and real-client fuse/blast feel is untested. TNT detonating in water is
+  intentionally a visual-only dud: it breaks no blocks, starts no chains, and hurts nobody until
+  Netherrack has liquid flow to refill a blast hole.
 - Client movement is not validated server-side, so positions are currently accepted as reported.
 - Some bundled vanilla data is from versions just before 1.26.60; a few newer blocks or
   entities may be missing or appear as the unknown-block texture.

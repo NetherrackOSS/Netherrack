@@ -29,7 +29,9 @@ import java.util.concurrent.ThreadLocalRandom;
  * each with a random strength of 0.7 to 1.3 times the force, and lose both a little power
  * per step and more for every solid block they pass through. What's left at the far end is
  * broken; players nearby take damage and knockback scaled by distance and how much of them
- * the blast can see.
+ * the blast can see. A blast that starts in water is gentler: Nukkit's {@code isInsideOfWater}
+ * check muffles its damage, and here it spares every block too, since Netherrack has no liquid
+ * flow to refill a hole.
  * <p>
  * Netherrack has no blast-resistance table in its block data yet, so the resistances used
  * here are Nukkit's most important ones: bedrock can't be moved, obsidian and netherite hold
@@ -98,18 +100,21 @@ public final class Explosion {
 
     /** Runs the blast: block damage, drops and chain reactions first, then players and effects. */
     public void explode() {
-        boolean submerged = inWater();
+        if (inWater()) {
+            // Nukkit's Explosion.explodeA() checks whether an EntityExplosive is in water and
+            // clears doesDamage. Netherrack extends that same water check to the block-breaking
+            // phase: there's no liquid simulation here to pour a cleared space back in, so a
+            // soaked blast only gets its sound and particles.
+            showEffects();
+            return;
+        }
         collectBlocks();
         breakBlocks();
-        // Nukkit still breaks blocks around an underwater explosive, but the water absorbs
-        // the blow, so nobody in range is hurt or pushed.
-        if (!submerged) {
-            damagePlayers();
-        }
+        damagePlayers();
         showEffects();
     }
 
-    /** Whether the explosive sat in water, which muffles its damage but not its block damage. */
+    /** Whether the explosive sat in water, which muffles the whole blast. */
     private boolean inWater() {
         Block at = world.getBlock(source.getFloorX(), source.getFloorY(), source.getFloorZ());
         return at != null && (BlockID.WATER.equals(at.getIdentifier())
