@@ -272,7 +272,9 @@ Available flat presets: `Classic Flat`, `Tunneler's Dream`, `Water World`, `Over
   health and hunger, eating, block breaking and placement, middle-click pick block, drops, and
   item entities that can be picked up, burn in lava or fire, and despawn over time.
 - **Combat** — player-versus-player hits with vanilla-like reach, weapon damage and knockback,
-  invulnerability ticks, creative/spectator protections, and dropped inventories on death.
+  invulnerability ticks, creative/spectator protections, and dropped inventories on death. TNT can
+  be placed and lit with flint and steel or a fire charge; its Nukkit-style blast breaks blocks,
+  scatters drops, chains other TNT, and damages and knocks back nearby players.
 - **Inventory and crafting** — the 2×2 inventory grid and a right-clickable 3×3 crafting
   table. All 4,770 recipes for this protocol version are sent to the client; the server
   validates grid shapes, consumes ingredients, and hands out results. Ingredient tags and
@@ -334,6 +336,8 @@ include:
   safest option after complex plugin changes.
 - Furnace, stonecutter, and smithing screens and their interactions are not implemented.
 - Death drops landing in unloaded chunks or the void are untested.
+- TNT lights only from flint and steel or a fire charge; redstone, fire spread and dispensers are
+  not wired up, and real-client fuse/blast feel is untested.
 - Client movement is not validated server-side, so positions are currently accepted as reported.
 - Some bundled vanilla data is from versions just before 1.26.60; a few newer blocks or
   entities may be missing or appear as the unknown-block texture.

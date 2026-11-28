@@ -1,6 +1,13 @@
 # v0.6.0-beta
 
 ### Added
+- **Primed TNT:** TNT blocks can now be lit with flint and steel or a fire charge. Flint and steel
+  wears out with use, while a fire charge is consumed. The resulting TNT entity burns an 80-tick
+  fuse, pops upward, rolls with gravity and drag, and detonates with a Cloudburst Nukkit-style
+  blast: rays carry force through blocks, resistance protects obsidian and bedrock, nearby blocks
+  drop at the usual chance, other TNT chains with a short fuse, and players take damage and
+  knockback reported to plugins as `DamageCause.EXPLOSION`. Redstone, fire spread, fire aspect and
+  dispenser activation are not wired up yet.
 - **More player events:** plugins can now listen to `PlayerDamageEvent`, `PlayerDeathEvent`,
   `PlayerRespawnEvent`, `PlayerMoveEvent`, `PlayerTeleportEvent`, `PlayerGameModeChangeEvent`,
   `PlayerInventoryClickEvent`, `PlayerItemPickupEvent`, `PlayerItemDropEvent`, `PlayerItemUseEvent`

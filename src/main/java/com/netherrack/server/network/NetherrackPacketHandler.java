@@ -188,8 +188,8 @@ public class NetherrackPacketHandler implements BedrockPacketHandler {
         this.players = players;
         this.netherrack = netherrack;
         this.itemEntities = netherrack.getItemEntities();
-        this.blockInteraction = new BlockInteraction(world, players, itemEntities, netherrack.getScheduler(),
-                netherrack);
+        this.blockInteraction = new BlockInteraction(world, players, itemEntities, netherrack.getTntEntities(),
+                netherrack.getScheduler(), netherrack);
         this.chunkViews = netherrack.getChunkViews();
         this.chunkView = new ChunkView(session, world);
     }

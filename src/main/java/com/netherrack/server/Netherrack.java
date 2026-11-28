@@ -26,6 +26,7 @@ import com.netherrack.server.command.WeatherCommand;
 import com.netherrack.server.command.WhitelistCommand;
 import com.netherrack.server.crafting.Recipes;
 import com.netherrack.server.entity.ItemEntities;
+import com.netherrack.server.entity.TntEntities;
 import com.netherrack.server.network.ChunkViews;
 import com.netherrack.server.network.NetherNetServer;
 import com.netherrack.server.network.TripwireSensor;
@@ -82,6 +83,7 @@ public class Netherrack {
     private final PluginManagerImpl pluginManager;
     private World world;
     private ItemEntities itemEntities;
+    private TntEntities tntEntities;
     private ChunkViews chunkViews;
     private TripwireSensor tripwires;
     private final Scheduler scheduler = new Scheduler();
@@ -239,6 +241,11 @@ public class Netherrack {
         return itemEntities;
     }
 
+    /** Lit TNT in the world, including the fuses ticked and the blasts they set off. */
+    public TntEntities getTntEntities() {
+        return tntEntities;
+    }
+
     /** Things to do some ticks from now, like a pressed button popping back out. */
     public Scheduler getScheduler() {
         return scheduler;
@@ -346,6 +353,7 @@ public class Netherrack {
         sleep(150);
         Logger.info(lang.get("server.opening", ip, port));
         itemEntities = new ItemEntities(this, world, playerManager);
+        tntEntities = new TntEntities(this, world, playerManager);
         chunkViews = new ChunkViews(world);
         // The recipes load now rather than at a first player's join, so nobody waits for
         // the file's parsing, and the operator sees the count before anyone connects.
@@ -548,11 +556,11 @@ public class Netherrack {
 
     /**
      * Runs the world 20 times a second, as vanilla does: everything that changes on its
-     * own over time, such as dropped items falling and being picked up, tripwire pressed by
-     * the players walking through it, players getting the chunks around them as they move,
-     * and the players and items in those chunks appearing to them. A tick that throws
-     * is logged and the next one runs anyway - an uncaught exception would otherwise stop
-     * the schedule for good.
+     * own over time, such as dropped items falling and being picked up, TNT fuses burning
+     * down, tripwire pressed by the players walking through it, players getting the chunks
+     * around them as they move, and the players and items in those chunks appearing to them.
+     * A tick that throws is logged and the next one runs anyway - an uncaught exception would
+     * otherwise stop the schedule for good.
      */
     private void startTicking() {
         ticker = Executors.newSingleThreadScheduledExecutor(runnable -> new Thread(runnable, "Server tick"));
@@ -563,6 +571,7 @@ public class Netherrack {
                 scheduler.tick();
                 tripwires.tick();
                 itemEntities.tick();
+                tntEntities.tick();
                 for (Player player : playerManager.getPlayers()) {
                     PlayerSurvival survival = player.getSurvival();
                     if (survival != null) {

@@ -5,6 +5,7 @@ import com.netherrack.api.event.block.BlockPlaceEvent;
 import com.netherrack.server.Netherrack;
 import com.netherrack.server.block.Block;
 import com.netherrack.server.block.BlockBreaking;
+import com.netherrack.server.block.BlockID;
 import com.netherrack.server.block.BlockDrops;
 import com.netherrack.server.block.BlockEntities;
 import com.netherrack.server.block.BlockPlacement;
@@ -15,6 +16,7 @@ import com.netherrack.server.block.CraftingTable;
 import com.netherrack.server.block.Face;
 import com.netherrack.server.block.Placer;
 import com.netherrack.server.entity.ItemEntities;
+import com.netherrack.server.entity.TntEntities;
 import com.netherrack.server.player.Permission;
 import com.netherrack.server.player.Player;
 import com.netherrack.server.player.PlayerInventory;
@@ -38,6 +40,7 @@ import org.cloudburstmc.protocol.bedrock.packet.InventoryTransactionPacket;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Players breaking, placing and using blocks.
@@ -91,6 +94,10 @@ public class BlockInteraction {
             "minecraft:water", "minecraft:water_bucket",
             "minecraft:lava", "minecraft:lava_bucket");
 
+    /** Items that light TNT the way Nukkit's BlockTNT allows, without placing a block. */
+    private static final Set<String> TNT_IGNITERS = Set.of(
+            "minecraft:flint_and_steel", "minecraft:fire_charge");
+
     /** Half a player's width, and their height standing - the box a solid placed block mustn't overlap. */
     private static final double PLAYER_HALF_WIDTH = 0.3;
     private static final double PLAYER_HEIGHT = 1.8;
@@ -98,17 +105,19 @@ public class BlockInteraction {
     private final World world;
     private final PlayerManager players;
     private final ItemEntities itemEntities;
+    private final TntEntities tntEntities;
     private final Scheduler scheduler;
     private final Netherrack netherrack;
 
     /** The block this player is cracking, or null if they aren't breaking anything. */
     private Vector3i breaking;
 
-    public BlockInteraction(World world, PlayerManager players, ItemEntities itemEntities, Scheduler scheduler,
-                            Netherrack netherrack) {
+    public BlockInteraction(World world, PlayerManager players, ItemEntities itemEntities, TntEntities tntEntities,
+                            Scheduler scheduler, Netherrack netherrack) {
         this.world = world;
         this.players = players;
         this.itemEntities = itemEntities;
+        this.tntEntities = tntEntities;
         this.scheduler = scheduler;
         this.netherrack = netherrack;
     }
@@ -215,6 +224,10 @@ public class BlockInteraction {
             return true;
         }
         if (!held.isNull() && isBucket(held) && fillBucket(player, packet, slot, held, clicked)) {
+            return true;
+        }
+        if (mayUse && !player.isSneaking() && lightsTnt(held, clickedBlock, packet, player, clicked)) {
+            igniteTnt(player, slot, held, clicked);
             return true;
         }
         if (!held.isNull() && VanillaData.get().placedBlock(held) == null) {
@@ -354,6 +367,43 @@ public class BlockInteraction {
     /** Whether an item is an empty bucket. */
     private static boolean isBucket(ItemData item) {
         return item.getDefinition() != null && "minecraft:bucket".equals(item.getDefinition().getIdentifier());
+    }
+
+    /**
+     * Whether this right click is a lighter meeting a TNT block. The item in the packet has
+     * to match the server's slot, as it does for placement, and flipping the item use in the
+     * auth-input route must keep reaching this same check.
+     */
+    private static boolean lightsTnt(ItemData held, Block clickedBlock, UseData packet,
+                                     Player player, Vector3i clicked) {
+        return !held.isNull() && held.getDefinition() != null
+                && TNT_IGNITERS.contains(held.getDefinition().getIdentifier())
+                && clickedBlock != null && BlockID.TNT.equals(clickedBlock.getIdentifier())
+                && packet.itemInHand() != null && packet.itemInHand().getDefinition() != null
+                && held.getDefinition().getRuntimeId() == packet.itemInHand().getDefinition().getRuntimeId()
+                && withinReach(player, clicked);
+    }
+
+    /** Removes the TNT block, spawns its lit entity and spends the item that lit it. */
+    private void igniteTnt(Player player, int slot, ItemData held, Vector3i clicked) {
+        if (!tntEntities.prime(clicked, player)) {
+            undo(player, slot, clicked);
+            return;
+        }
+        players.broadcastSound(SoundEvent.IGNITE, center(clicked), null);
+        if (player.isCreative()) {
+            return;
+        }
+        String id = held.getDefinition().getIdentifier();
+        if ("minecraft:fire_charge".equals(id)) {
+            sendSlot(player, slot, player.getInventory().useOne(slot));
+            return;
+        }
+        // Flint and steel wears out instead of being used up: Nukkit gives it 64 uses, and
+        // the damage value is all Bedrock stores for that wear.
+        int damage = held.getDamage() + 1;
+        ItemData worn = damage >= 64 ? ItemData.AIR : held.toBuilder().damage(damage).build();
+        sendSlot(player, slot, player.getInventory().useOne(slot, worn));
     }
 
     /**

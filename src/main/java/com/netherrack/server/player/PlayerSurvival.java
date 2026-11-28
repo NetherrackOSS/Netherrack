@@ -660,6 +660,24 @@ public final class PlayerSurvival {
         target.getSession().sendPacket(motion);
     }
 
+    /**
+     * Sends this player flying from a force that wasn't another player's fist, such as TNT.
+     * The direction is already normalized by the caller; the client owns the movement that
+     * follows, so all the server does is hand it the velocity and let it report where it went.
+     */
+    public void knockback(Vector3f direction, float strength) {
+        if (dead || player.isCreative() || player.isSpectator()) {
+            return;
+        }
+        SetEntityMotionPacket motion = new SetEntityMotionPacket();
+        motion.setRuntimeEntityId(player.getEntityId());
+        motion.setMotion(Vector3f.from(
+                direction.getX() * strength,
+                direction.getY() * strength,
+                direction.getZ() * strength));
+        player.getSession().sendPacket(motion);
+    }
+
     public synchronized void heal(float amount) {
         if (dead || amount <= 0) {
             return;
@@ -1029,6 +1047,7 @@ public final class PlayerSurvival {
     public enum DamageCause {
         GENERIC("death.attack.generic"),
         PLAYER("death.attack.player"),
+        EXPLOSION("death.attack.explosion"),
         FALL("death.attack.fall"),
         LAVA("death.attack.lava"),
         FIRE("death.attack.onFire"),

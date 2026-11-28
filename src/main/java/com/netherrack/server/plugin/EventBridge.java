@@ -287,6 +287,7 @@ public final class EventBridge {
     public static DamageCause damageCause(com.netherrack.server.player.PlayerSurvival.DamageCause cause) {
         return switch (cause) {
             case PLAYER -> DamageCause.ATTACK;
+            case EXPLOSION -> DamageCause.EXPLOSION;
             case FALL -> DamageCause.FALL;
             case LAVA -> DamageCause.LAVA;
             case FIRE -> DamageCause.FIRE;
