@@ -268,9 +268,13 @@ Available flat presets: `Classic Flat`, `Tunneler's Dream`, `Water World`, `Over
   New levels spawn on dry ground. Nine vanilla flat presets remain available.
 - **Chunk streaming and persistence** — chunks load as players move, worlds save to LevelDB,
   and the server autosaves every 30 seconds.
+- **Game rules** — worlds persist Bedrock-style rules in `level.dat`; `keepInventory` starts off
+  and keeps a player's inventory through death when enabled with `/gamerule`.
 - **Players and gameplay** — login, movement, chat, join/leave messages, four game modes,
   health and hunger, eating, block breaking and placement, middle-click pick block, drops, and
-  item entities that can be picked up, burn in lava or fire, and despawn over time.
+  item entities that can be picked up, burn in lava or fire, and despawn over time. Water and
+  lava refill holes with Nukkit-style flowing levels, so buckets, broken blocks and lit TNT leave
+  space the surrounding fluid can settle into.
 - **Combat** — player-versus-player hits with vanilla-like reach, weapon damage and knockback,
   invulnerability ticks, creative/spectator protections, and dropped inventories on death. TNT can
   be placed and lit with flint and steel or a fire charge; its Nukkit-style blast breaks blocks,
@@ -288,6 +292,7 @@ Available flat presets: `Classic Flat`, `Tunneler's Dream`, `Water World`, `Over
   | `version` | `ver` | 0 | Show server version and system information |
   | `gamemode` | — | 2 | Change a player's game mode |
   | `difficulty` | — | 2 | Show or change the world difficulty |
+  | `gamerule` | — | 2 | Show or change a world game rule, starting with `keepInventory` |
   | `time` | — | 2 | Query, set, or add to the world time |
   | `weather` | — | 2 | Set clear, rain, or thunder weather |
   | `give` | — | 2 | Give a player an item |
@@ -338,8 +343,7 @@ include:
 - Death drops landing in unloaded chunks or the void are untested.
 - TNT lights only from flint and steel or a fire charge; redstone, fire spread and dispensers are
   not wired up, and real-client fuse/blast feel is untested. TNT detonating in water is
-  intentionally a visual-only dud: it breaks no blocks, starts no chains, and hurts nobody until
-  Netherrack has liquid flow to refill a blast hole.
+  intentionally a visual-only dud: it breaks no blocks, starts no chains, and hurts nobody.
 - Client movement is not validated server-side, so positions are currently accepted as reported.
 - Some bundled vanilla data is from versions just before 1.26.60; a few newer blocks or
   entities may be missing or appear as the unknown-block texture.

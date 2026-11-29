@@ -7,6 +7,7 @@ import com.netherrack.server.plugin.EventBridge;
 import com.netherrack.server.setup.Lang;
 import com.netherrack.server.util.Logger;
 import com.netherrack.server.world.Chunk;
+import com.netherrack.server.world.GameRule;
 import com.netherrack.server.world.World;
 import org.cloudburstmc.math.vector.Vector3f;
 import org.cloudburstmc.protocol.bedrock.data.AttributeData;
@@ -874,12 +875,15 @@ public final class PlayerSurvival {
         inLava = false;
         usingItem = false;
         resetTimers();
-        // The inventory is emptied here, before the event, so listeners can edit the drop list
-        // without having to know how the server stores slots.
-        List<ItemData> spilled = player.getInventory().spill();
+        // Nukkit empties the inventory before the death event so listeners can edit the drops,
+        // but keepInventory skips both that spill and the drop entirely: the player carries
+        // their main slots, armor, offhand and crafting grids into respawn untouched.
+        World world = server.getWorld();
+        boolean keepInventory = world != null && world.getGameRule(GameRule.KEEP_INVENTORY);
+        List<ItemData> spilled = keepInventory ? List.of() : player.getInventory().spill();
         var event = EventBridge.playerDeath(server, player, EventBridge.damageCause(cause),
                 cause.deathKey(), spilled);
-        if (items != null) {
+        if (!keepInventory && items != null) {
             List<ItemData> drops = new ArrayList<>();
             for (var drop : event.getDrops()) {
                 ItemData item = EventBridge.item(drop);

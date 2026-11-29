@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
  * A single world/dimension. Chunks are loaded the first time they're asked for: from the
@@ -41,7 +42,12 @@ public class World {
     private volatile boolean raining;
     private volatile boolean thundering;
     private volatile int difficulty;
+    private volatile GameRules gameRules;
     private volatile boolean levelDatDirty;
+    // Liquid flow needs to hear about every block that disappears, not just the ones a
+    // particular gameplay path knows about, so the notification lives here at the world level.
+    private volatile Consumer<Vector3i> blockChangeListener = position -> {
+    };
 
     /**
      * @param storage    where the world's chunks are saved, or null to keep them in memory only
@@ -64,6 +70,7 @@ public class World {
         this.raining = level.getByte("rainLevel", (byte) 0) != 0 || level.getBoolean("raining", false);
         this.thundering = level.getByte("lightningLevel", (byte) 0) != 0 || level.getBoolean("thundering", false);
         this.difficulty = clampDifficulty(level.getInt("Difficulty", 1));
+        this.gameRules = GameRules.from(level);
         // Legacy worlds don't carry the time/weather keys Netherrack now persists.
         this.levelDatDirty = !level.containsKey("Time") || !level.containsKey("Difficulty")
                 || (!level.containsKey("rainLevel") && !level.containsKey("raining"));
@@ -139,6 +146,21 @@ public class World {
         this.levelDatDirty = true;
     }
 
+    /** The gameplay rules this world has set, including rules it left at their defaults. */
+    public GameRules getGameRules() {
+        return gameRules;
+    }
+
+    public boolean getGameRule(GameRule rule) {
+        return gameRules.getBoolean(rule);
+    }
+
+    public void setGameRule(GameRule rule, boolean value) {
+        if (gameRules.setBoolean(rule, value)) {
+            levelDatDirty = true;
+        }
+    }
+
     public int getSpawnX() {
         return spawnX;
     }
@@ -170,6 +192,22 @@ public class World {
 
     public void setBlock(int x, int y, int z, Block block) {
         getChunk(x >> 4, z >> 4).setBlock(x & 15, y, z & 15, block);
+        notifyBlockChanged(Vector3i.from(x, y, z));
+    }
+
+    /**
+     * Sets who hears about block changes. The server wires liquids in once the world is ready;
+     * keeping the hook here means TNT, buckets, explosions and plugin writes all refill holes
+     * without each of them having to remember to ask.
+     */
+    public void setBlockChangeListener(Consumer<Vector3i> listener) {
+        this.blockChangeListener = listener != null ? listener : position -> {
+        };
+    }
+
+    /** Lets subclasses that manage their own block storage take part in block-change updates. */
+    protected void notifyBlockChanged(Vector3i position) {
+        blockChangeListener.accept(position);
     }
 
     /** The block entity of the block at a position - a bed's color, a banner's patterns - or null if it has none. */
@@ -320,15 +358,15 @@ public class World {
         }
         try {
             NbtMap level = LevelDat.read(levelDatFile);
-            NbtMap updated = level.toBuilder()
+            NbtMapBuilder updated = level.toBuilder()
                     .putLong("Time", (long) time)
                     .putInt("Difficulty", difficulty)
                     .putFloat("rainLevel", raining ? 1.0f : 0.0f)
                     .putInt("rainTime", raining ? 12000 : 0)
                     .putFloat("lightningLevel", thundering ? 1.0f : 0.0f)
-                    .putInt("lightningTime", thundering ? 12000 : 0)
-                    .build();
-            LevelDat.write(levelDatFile, updated);
+                    .putInt("lightningTime", thundering ? 12000 : 0);
+            gameRules.writeTo(updated);
+            LevelDat.write(levelDatFile, updated.build());
             levelDatDirty = false;
         } catch (IOException e) {
             Logger.error("Could not save level.dat for \"" + name + "\": " + e.getMessage());

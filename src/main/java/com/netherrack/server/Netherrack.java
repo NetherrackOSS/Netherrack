@@ -10,6 +10,7 @@ import com.netherrack.server.command.ConsoleCommandSender;
 import com.netherrack.server.command.DeopCommand;
 import com.netherrack.server.command.DifficultyCommand;
 import com.netherrack.server.command.GamemodeCommand;
+import com.netherrack.server.command.GameruleCommand;
 import com.netherrack.server.command.GiveCommand;
 import com.netherrack.server.command.HelpCommand;
 import com.netherrack.server.command.KickCommand;
@@ -52,6 +53,7 @@ import com.netherrack.server.util.LoggingConfig;
 import com.netherrack.server.util.Logger;
 import com.netherrack.server.util.NettyLogBridge;
 import com.netherrack.server.util.Scheduler;
+import com.netherrack.server.world.LiquidFlow;
 import com.netherrack.server.world.World;
 import com.netherrack.server.world.WorldManager;
 
@@ -84,6 +86,7 @@ public class Netherrack {
     private World world;
     private ItemEntities itemEntities;
     private TntEntities tntEntities;
+    private LiquidFlow liquidFlow;
     private ChunkViews chunkViews;
     private TripwireSensor tripwires;
     private final Scheduler scheduler = new Scheduler();
@@ -110,6 +113,7 @@ public class Netherrack {
         commandManager.register(new HelpCommand());
         commandManager.register(new GamemodeCommand());
         commandManager.register(new DifficultyCommand());
+        commandManager.register(new GameruleCommand());
         commandManager.register(new TimeCommand());
         commandManager.register(new WeatherCommand());
         commandManager.register(new OpCommand());
@@ -246,6 +250,11 @@ public class Netherrack {
         return tntEntities;
     }
 
+    /** Water and lava settling back into holes left by blocks, buckets and explosions. */
+    public LiquidFlow getLiquidFlow() {
+        return liquidFlow;
+    }
+
     /** Things to do some ticks from now, like a pressed button popping back out. */
     public Scheduler getScheduler() {
         return scheduler;
@@ -346,6 +355,10 @@ public class Netherrack {
             return;
         }
         world.getChunk(world.getSpawnX() >> 4, world.getSpawnZ() >> 4);
+        // Listening at the world level catches every hole left behind, whether it came from
+        // TNT, a bucket, a broken block or a plugin, without each caller wiring up fluids.
+        liquidFlow = new LiquidFlow(world, playerManager);
+        world.setBlockChangeListener(liquidFlow::onBlockChanged);
         // Ctrl+C or closing the console window still saves the world.
         Runtime.getRuntime().addShutdownHook(new Thread(this::closeWorld, "World save"));
         startAutosave();
@@ -569,6 +582,7 @@ public class Netherrack {
                 // Chunks first, so what's shown below goes by the chunks clients have now.
                 chunkViews.tick();
                 scheduler.tick();
+                liquidFlow.tick();
                 tripwires.tick();
                 itemEntities.tick();
                 tntEntities.tick();

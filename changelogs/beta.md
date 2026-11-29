@@ -8,6 +8,14 @@
   drop at the usual chance, other TNT chains with a short fuse, and players take damage and
   knockback reported to plugins as `DamageCause.EXPLOSION`. Redstone, fire spread, fire aspect and
   dispenser activation are not wired up yet.
+- **Water and lava flow:** following Nukkit's liquid levels and tick rates, fluids now refill holes
+  left by broken blocks, buckets, blasts and lit TNT. Water spreads every five ticks and lava every
+  thirty; flowing liquid drains away when nothing feeds it, while sources keep the supply going.
+  Currents, lava hardening and fire spreading are still not modelled.
+- **Game rules and `/gamerule`:** worlds now keep Bedrock-style rule values in `level.dat`. The
+  first rule is `keepInventory`, off by default; `/gamerule keepInventory` shows it and
+  `/gamerule keepInventory true|false` changes it. When enabled, dying keeps the player's main
+  slots, armor, offhand and crafting grids instead of spilling them where they died.
 - **More player events:** plugins can now listen to `PlayerDamageEvent`, `PlayerDeathEvent`,
   `PlayerRespawnEvent`, `PlayerMoveEvent`, `PlayerTeleportEvent`, `PlayerGameModeChangeEvent`,
   `PlayerInventoryClickEvent`, `PlayerItemPickupEvent`, `PlayerItemDropEvent`, `PlayerItemUseEvent`
@@ -49,11 +57,11 @@
 
 ### Fixed
 - **TNT no longer blows up the water:** like Nukkit's liquids, water and lava now drop nothing, so
-  a blast can't turn a water block into a cursed water-block item. TNT that detonates while in
-  water now breaks no blocks, starts no chain reactions and hurts nobody; it only shows the
-  explosion sound and particles. Nukkit's `Explosion.explodeA()` uses an `isInsideOfWater` check to
-  muffle damage, and Netherrack extends that same check to the block-breaking phase because it has
-  no liquid flow to refill a hole.
+  a blast can't turn a water block into a cursed water-block item. Lighting TNT removes the block
+  it stood in, but flow now refills that hole from the surrounding water before the fuse ends, so
+  the water check at detonation actually sees water. Nukkit's `Explosion.explodeA()` uses an
+  `isInsideOfWater` check to muffle damage; Netherrack extends it to block damage too, so a soaked
+  blast only shows its sound and particles, breaking no blocks and chaining no other TNT.
 - **Difficulty didn't change survival:** starvation and natural healing were hardcoded to easy no
   matter what `/difficulty` or `server.properties` said. Hunger no longer drains on peaceful,
   starvation stops at 10 health on easy and 1 on normal, hard can starve a player to death, and
