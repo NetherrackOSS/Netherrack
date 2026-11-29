@@ -39,6 +39,10 @@ public final class LiquidFlow {
         WATER, LAVA
     }
 
+    /** A block read while no lock on the flow schedule is held, so chunk reads can't deadlock it. */
+    private record Sample(Vector3i position, Block block) {
+    }
+
     private final World world;
     private final PlayerManager players;
     private final Map<Vector3i, Long> due = new LinkedHashMap<>();
@@ -54,17 +58,57 @@ public final class LiquidFlow {
      * neighbours when a block is rewritten; here only the ones that are already liquid need a
      * delayed tick. The changed position is queued too, so newly flowing liquid settles itself.
      */
-    public synchronized void onBlockChanged(Vector3i position) {
+    public void onBlockChanged(Vector3i position) {
         if (!loaded(position)) {
             return;
         }
-        Block changed = blockAt(position);
-        schedule(position, changed);
-        schedule(position.add(0, -1, 0), blockAt(position.add(0, -1, 0)));
-        schedule(position.add(0, 1, 0), blockAt(position.add(0, 1, 0)));
+        List<Sample> neighbours = new ArrayList<>(6);
+        neighbours.add(new Sample(position, blockAt(position)));
+        neighbours.add(new Sample(position.add(0, -1, 0), blockAt(position.add(0, -1, 0))));
+        neighbours.add(new Sample(position.add(0, 1, 0), blockAt(position.add(0, 1, 0))));
         for (int[] direction : AROUND) {
             Vector3i neighbour = position.add(direction[0], 0, direction[1]);
-            schedule(neighbour, blockAt(neighbour));
+            neighbours.add(new Sample(neighbour, blockAt(neighbour)));
+        }
+        synchronized (this) {
+            for (Sample sample : neighbours) {
+                schedule(sample.position(), sample.block());
+            }
+        }
+    }
+
+    /**
+     * Resumes fluids that came back from disk. A saved source has no live block change to wake
+     * it up, so without this a world restarted with water in it would show that water standing
+     * still until something nearby changed. Nukkit restores liquid updates with its scheduled
+     * ticks; here the loaded chunk's own blocks are enough to queue the same five- and
+     * thirty-tick updates.
+     */
+    public void onChunkLoaded(Chunk chunk) {
+        List<Sample> liquids = new ArrayList<>();
+        synchronized (chunk) {
+            for (int section = 0; section < Chunk.SUB_CHUNK_COUNT; section++) {
+                SubChunk subChunk = chunk.getSubChunk(section);
+                if (subChunk == null) {
+                    continue;
+                }
+                BlockLayer layer = subChunk.getBlocks();
+                for (int i = 0; i < BlockLayer.SIZE; i++) {
+                    Block block = layer.get(i);
+                    if (kindOf(block) == null) {
+                        continue;
+                    }
+                    int x = (chunk.getChunkX() << 4) | (i >> 8);
+                    int z = (chunk.getChunkZ() << 4) | ((i >> 4) & 15);
+                    int y = ((section + Chunk.MIN_SUB_CHUNK_Y) << 4) + (i & 15);
+                    liquids.add(new Sample(Vector3i.from(x, y, z), block));
+                }
+            }
+        }
+        synchronized (this) {
+            for (Sample liquid : liquids) {
+                schedule(liquid.position(), liquid.block());
+            }
         }
     }
 

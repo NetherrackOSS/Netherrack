@@ -48,6 +48,10 @@ public class World {
     // particular gameplay path knows about, so the notification lives here at the world level.
     private volatile Consumer<Vector3i> blockChangeListener = position -> {
     };
+    // Liquids read back from storage have no live block change to react to, so loading a chunk
+    // has to tell them to start ticking again.
+    private volatile Consumer<Chunk> chunkLoadListener = chunk -> {
+    };
 
     /**
      * @param storage    where the world's chunks are saved, or null to keep them in memory only
@@ -183,7 +187,18 @@ public class World {
     }
 
     public Chunk getChunk(int chunkX, int chunkZ) {
-        return chunks.computeIfAbsent(chunkKey(chunkX, chunkZ), key -> loadOrGenerate(chunkX, chunkZ));
+        // computeIfAbsent keeps two players arriving at the same new chunk from generating it
+        // twice. Remember which caller did the load so only it announces the new chunk, after
+        // the map has it and before any listener asks getChunk() for it again.
+        Chunk[] loaded = new Chunk[1];
+        Chunk chunk = chunks.computeIfAbsent(chunkKey(chunkX, chunkZ), key -> {
+            loaded[0] = loadOrGenerate(chunkX, chunkZ);
+            return loaded[0];
+        });
+        if (chunk == loaded[0]) {
+            notifyChunkLoaded(chunk);
+        }
+        return chunk;
     }
 
     public Block getBlock(int x, int y, int z) {
@@ -205,9 +220,20 @@ public class World {
         };
     }
 
+    /** Sets who hears when a chunk is read from storage or generated for the first time. */
+    public void setChunkLoadListener(Consumer<Chunk> listener) {
+        this.chunkLoadListener = listener != null ? listener : chunk -> {
+        };
+    }
+
     /** Lets subclasses that manage their own block storage take part in block-change updates. */
     protected void notifyBlockChanged(Vector3i position) {
         blockChangeListener.accept(position);
+    }
+
+    /** Lets systems that depend on a chunk's blocks, such as liquid flow, resume when it loads. */
+    protected void notifyChunkLoaded(Chunk chunk) {
+        chunkLoadListener.accept(chunk);
     }
 
     /** The block entity of the block at a position - a bed's color, a banner's patterns - or null if it has none. */

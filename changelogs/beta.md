@@ -56,6 +56,10 @@
   still load because compatibility is checked by major and minor version.
 
 ### Fixed
+- **Saved water and lava start flowing again:** fluids read back from a world's chunks used to wait
+  for a live block change before their first tick, so a source that survived a server restart
+  could sit still until something nearby broke. Loading a chunk now queues its water and lava for
+  the same Nukkit-style updates as a fresh spill.
 - **TNT no longer blows up the water:** like Nukkit's liquids, water and lava now drop nothing, so
   a blast can't turn a water block into a cursed water-block item. Lighting TNT removes the block
   it stood in, but flow now refills that hole from the surrounding water before the fuse ends, so

@@ -354,11 +354,14 @@ public class Netherrack {
             System.exit(1);
             return;
         }
-        world.getChunk(world.getSpawnX() >> 4, world.getSpawnZ() >> 4);
         // Listening at the world level catches every hole left behind, whether it came from
         // TNT, a bucket, a broken block or a plugin, without each caller wiring up fluids.
+        // The listeners go on before the spawn chunk is loaded, so saved water and lava get
+        // their first update as the chunk comes in rather than sitting still after a restart.
         liquidFlow = new LiquidFlow(world, playerManager);
         world.setBlockChangeListener(liquidFlow::onBlockChanged);
+        world.setChunkLoadListener(liquidFlow::onChunkLoaded);
+        world.getChunk(world.getSpawnX() >> 4, world.getSpawnZ() >> 4);
         // Ctrl+C or closing the console window still saves the world.
         Runtime.getRuntime().addShutdownHook(new Thread(this::closeWorld, "World save"));
         startAutosave();
