@@ -53,6 +53,7 @@ import com.netherrack.server.util.LoggingConfig;
 import com.netherrack.server.util.Logger;
 import com.netherrack.server.util.NettyLogBridge;
 import com.netherrack.server.util.Scheduler;
+import com.netherrack.server.util.ServerGui;
 import com.netherrack.server.world.LiquidFlow;
 import com.netherrack.server.world.World;
 import com.netherrack.server.world.WorldManager;
@@ -99,6 +100,7 @@ public class Netherrack {
     private ScheduledExecutorService autosave;
     private boolean worldClosed;
     private volatile boolean running = true;
+    private volatile boolean guiMode;
     private final java.util.concurrent.atomic.AtomicBoolean stopping = new java.util.concurrent.atomic.AtomicBoolean();
 
     public Netherrack() {
@@ -288,19 +290,49 @@ public class Netherrack {
         // config load writes the file later in startup.
         Logger.configure(LoggingConfig.from(NetherrackConfig.readQuietly(NetherrackConfig.FILE)));
         NettyLogBridge.install();
-        AnsiSupport.init();
-        new Netherrack().start();
+        boolean noGui = hasFlag(args, "--nogui");
+        if (noGui) {
+            AnsiSupport.init();
+        }
+        Netherrack server = new Netherrack();
+        server.guiMode = !noGui;
+        server.start();
+    }
+
+    private static boolean hasFlag(String[] args, String flag) {
+        for (String arg : args) {
+            if (flag.equalsIgnoreCase(arg)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void start() {
         Logger.openLogFile(Path.of("logs", "latest.log"));
+        boolean firstRun = !Files.exists(Path.of("server.properties"));
+        if (guiMode && firstRun && System.console() == null) {
+            // The setup wizard needs an interactive terminal; a desktop double-click without
+            // one should not trap the first run in a GUI with no way to answer prompts.
+            guiMode = false;
+            AnsiSupport.init();
+            Logger.warn("First-time setup needs a terminal; starting without the GUI for this run.");
+        }
+        if (guiMode) {
+            guiMode = ServerGui.open(this);
+            if (guiMode) {
+                Logger.info("GUI enabled. Use --nogui to start without the window.");
+            } else {
+                AnsiSupport.init();
+            }
+        }
 
         // Printed before a language is known either way, same as the wizard's own first
         // screen - there's nothing to translate it into yet.
         Logger.info("Starting Netherrack server version " + VERSION);
 
         String language = Lang.DEFAULT_CODE;
-        if (!Files.exists(Path.of("server.properties"))) {
+        if (firstRun) {
             Logger.info("First-time setup detected. Launching setup wizard...");
             SetupWizard.Result setup = new SetupWizard().run();
             if (setup == null) {
@@ -398,7 +430,52 @@ public class Netherrack {
         // Fired after onEnable() so listeners registered there hear the server is ready.
         EventBridge.serverStart(this);
 
-        runConsoleLoop();
+        if (guiMode) {
+            startGuiConsoleFallback();
+            waitForStop();
+        } else {
+            runConsoleLoop();
+        }
+    }
+
+    /**
+     * Accepts commands from standard input while the GUI is open. This keeps piped input,
+     * service wrappers and terminal users working even when the window is the primary console.
+     */
+    private void startGuiConsoleFallback() {
+        Thread thread = new Thread(() -> {
+            java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(System.in, java.nio.charset.StandardCharsets.UTF_8));
+            while (running) {
+                String line;
+                try {
+                    line = reader.readLine();
+                } catch (Exception e) {
+                    return;
+                }
+                if (line == null) {
+                    return;
+                }
+                String trimmed = line.trim();
+                if (!trimmed.isEmpty()) {
+                    commandManager.dispatch(this, ConsoleCommandSender.INSTANCE, trimmed);
+                }
+            }
+        }, "Console");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** Keeps the main thread alive while the GUI window handles commands and shutdown. */
+    private void waitForStop() {
+        while (running) {
+            try {
+                Thread.sleep(250);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
     }
 
     /**
@@ -462,6 +539,7 @@ public class Netherrack {
         closeWorld();
         Logger.info(Lang.current.get("server.closed"));
         running = false;
+        ServerGui.close();
         System.exit(0);
     }
 

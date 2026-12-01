@@ -38,34 +38,34 @@ public class PlayerCommandSender implements CommandSender {
     public void sendMessage(boolean success, String key, String... params) {
         Lang lang = Lang.of(player.getLanguageCode());
         if (key.startsWith("command.")) {
-            send(success, new CommandOutputMessage(success, CommandSender.render(lang, key, params), new String[0]));
+            send(success, new CommandOutputMessage(success, CommandSender.render(lang, key, params), new String[0], null));
             return;
         }
         // Vanilla keys are known by clients, but our custom keys may only exist in our own lang
         // files. For non-default client locales, render locally so custom messages are translated.
         if (!Lang.DEFAULT_CODE.equals(lang.getCode()) && !lang.get(key).equals(key)) {
-            send(success, new CommandOutputMessage(success, CommandSender.render(lang, key, params), new String[0]));
+            send(success, new CommandOutputMessage(success, CommandSender.render(lang, key, params), new String[0], null));
             return;
         }
-        send(success, new CommandOutputMessage(success, key, params));
+        send(success, new CommandOutputMessage(success, key, params, null));
     }
 
     @Override
     public void sendText(String text) {
         // Not a key the client knows, so it shows the text as it stands.
-        send(true, new CommandOutputMessage(true, text, new String[0]));
+        send(true, new CommandOutputMessage(true, text, new String[0], null));
     }
 
     @Override
     public void sendColored(String color, String key, String... params) {
         Lang lang = Lang.of(player.getLanguageCode());
         if (!Lang.DEFAULT_CODE.equals(lang.getCode()) && !lang.get(key).equals(key)) {
-            send(true, new CommandOutputMessage(true, color + CommandSender.render(lang, key, params), new String[0]));
+            send(true, new CommandOutputMessage(true, color + CommandSender.render(lang, key, params), new String[0], null));
             return;
         }
         // A key written "%key" inside other text is worded by the client in its place, so
         // the color code can go in front of it.
-        send(true, new CommandOutputMessage(true, color + "%" + key, params));
+        send(true, new CommandOutputMessage(true, color + "%" + key, params, null));
     }
 
     private void send(boolean success, CommandOutputMessage message) {

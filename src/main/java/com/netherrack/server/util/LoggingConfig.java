@@ -311,6 +311,10 @@ public final class LoggingConfig {
         };
     }
 
+    public ColorMode colorMode() {
+        return colorMode;
+    }
+
     public String timestampColor() {
         return timestampColor;
     }

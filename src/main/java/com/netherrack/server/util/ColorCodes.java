@@ -84,6 +84,30 @@ public final class ColorCodes {
         return out.toString();
     }
 
+    /** The text without terminal ANSI escape sequences. */
+    public static String stripAnsi(String text) {
+        StringBuilder out = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\u001B' && i + 1 < text.length() && text.charAt(i + 1) == '[') {
+                i += 2;
+                while (i < text.length()) {
+                    char end = text.charAt(i);
+                    if (end >= '@' && end <= '~') {
+                        break;
+                    }
+                    i++;
+                }
+                continue;
+            }
+            if (c < 0x20 && c != '\n' && c != '\r' && c != '\t') {
+                continue;
+            }
+            out.append(c);
+        }
+        return out.toString();
+    }
+
     /** The text without its formatting codes - for the log file, which holds plain text. */
     public static String strip(String text) {
         StringBuilder out = new StringBuilder(text.length());
