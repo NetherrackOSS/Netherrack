@@ -1,9 +1,7 @@
 # v0.6.0-beta
 
 ### Added
-- **Server GUI:** Netherrack now opens a small GUI by default with the server log and a command
-  field below it. Launch with `--nogui` to use the normal console instead, or when running as a
-  service or in a headless environment.
+-
 - **Primed TNT:** TNT blocks can now be lit with flint and steel or a fire charge. Flint and steel
   wears out with use, while a fire charge is consumed. The resulting TNT entity burns an 80-tick
   fuse, pops upward, rolls with gravity and drag, and detonates with a Cloudburst Nukkit-style

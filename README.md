@@ -63,10 +63,8 @@ JVM flags used by the included start scripts to allow native memory access; see 
 java -jar netherrack.jar
 ```
 
-By default Netherrack opens a small GUI with the server log and a command field. Use `--nogui`
-to run in console mode, which is recommended for servers, services, and terminals:
 ```bash
-java -jar netherrack.jar --nogui
+java -jar netherrack.jar
 ```
 ## 🔧 Build from source
 

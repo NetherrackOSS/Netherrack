@@ -53,7 +53,6 @@ import com.netherrack.server.util.LoggingConfig;
 import com.netherrack.server.util.Logger;
 import com.netherrack.server.util.NettyLogBridge;
 import com.netherrack.server.util.Scheduler;
-import com.netherrack.server.util.ServerGui;
 import com.netherrack.server.world.LiquidFlow;
 import com.netherrack.server.world.World;
 import com.netherrack.server.world.WorldManager;
@@ -75,6 +74,7 @@ public class Netherrack {
 
     /** 20 ticks a second. */
     private static final long TICK_MILLIS = 50;
+    private static final int TPS_SAMPLE_TICKS = 20;
     private static final long AUTOSAVE_SECONDS = 30;
 
     private final ServerConfig config;
@@ -91,6 +91,13 @@ public class Netherrack {
     private ChunkViews chunkViews;
     private TripwireSensor tripwires;
     private final Scheduler scheduler = new Scheduler();
+    private final java.util.concurrent.atomic.AtomicLong lastTickMillis =
+            new java.util.concurrent.atomic.AtomicLong(System.currentTimeMillis());
+    private final java.util.concurrent.atomic.AtomicReference<long[]> recentTickNanos =
+            new java.util.concurrent.atomic.AtomicReference<>(new long[TPS_SAMPLE_TICKS]);
+    private final java.util.concurrent.atomic.AtomicInteger recentTickCount =
+            new java.util.concurrent.atomic.AtomicInteger();
+    private ScheduledExecutorService titleUpdater;
     private Map<String, String> wizardSettings = Map.of();
     private Permissions permissions;
     private Whitelist whitelist;
@@ -100,7 +107,6 @@ public class Netherrack {
     private ScheduledExecutorService autosave;
     private boolean worldClosed;
     private volatile boolean running = true;
-    private volatile boolean guiMode;
     private final java.util.concurrent.atomic.AtomicBoolean stopping = new java.util.concurrent.atomic.AtomicBoolean();
 
     public Netherrack() {
@@ -285,47 +291,19 @@ public class Netherrack {
     }
 
     public static void main(String[] args) {
-        // Read the logging sections first, so even the first line the server prints uses them.
+        // Turn on Windows' virtual-terminal processing before anything logs.
+        AnsiSupport.init();
+        // Read the logging sections next, so even the first line the server prints uses them.
         // A missing netherrack.yml leaves the built-in defaults in place until the normal
         // config load writes the file later in startup.
         Logger.configure(LoggingConfig.from(NetherrackConfig.readQuietly(NetherrackConfig.FILE)));
         NettyLogBridge.install();
-        boolean noGui = hasFlag(args, "--nogui");
-        if (noGui) {
-            AnsiSupport.init();
-        }
-        Netherrack server = new Netherrack();
-        server.guiMode = !noGui;
-        server.start();
-    }
-
-    private static boolean hasFlag(String[] args, String flag) {
-        for (String arg : args) {
-            if (flag.equalsIgnoreCase(arg)) {
-                return true;
-            }
-        }
-        return false;
+        new Netherrack().start();
     }
 
     private void start() {
         Logger.openLogFile(Path.of("logs", "latest.log"));
         boolean firstRun = !Files.exists(Path.of("server.properties"));
-        if (guiMode && firstRun && System.console() == null) {
-            // The setup wizard needs an interactive terminal; a desktop double-click without
-            // one should not trap the first run in a GUI with no way to answer prompts.
-            guiMode = false;
-            AnsiSupport.init();
-            Logger.warn("First-time setup needs a terminal; starting without the GUI for this run.");
-        }
-        if (guiMode) {
-            guiMode = ServerGui.open(this);
-            if (guiMode) {
-                Logger.info("GUI enabled. Use --nogui to start without the window.");
-            } else {
-                AnsiSupport.init();
-            }
-        }
 
         // Printed before a language is known either way, same as the wizard's own first
         // screen - there's nothing to translate it into yet.
@@ -408,6 +386,7 @@ public class Netherrack {
         Recipes.get();
         tripwires = new TripwireSensor(world, playerManager);
         startTicking();
+        startTerminalTitle();
         netherNetServer.start(world, playerManager, this);
         // Signaling is bound now, so report the build from here on - the same details /version
         // gives, followed by the license the server is distributed under.
@@ -430,52 +409,7 @@ public class Netherrack {
         // Fired after onEnable() so listeners registered there hear the server is ready.
         EventBridge.serverStart(this);
 
-        if (guiMode) {
-            startGuiConsoleFallback();
-            waitForStop();
-        } else {
-            runConsoleLoop();
-        }
-    }
-
-    /**
-     * Accepts commands from standard input while the GUI is open. This keeps piped input,
-     * service wrappers and terminal users working even when the window is the primary console.
-     */
-    private void startGuiConsoleFallback() {
-        Thread thread = new Thread(() -> {
-            java.io.BufferedReader reader = new java.io.BufferedReader(
-                    new java.io.InputStreamReader(System.in, java.nio.charset.StandardCharsets.UTF_8));
-            while (running) {
-                String line;
-                try {
-                    line = reader.readLine();
-                } catch (Exception e) {
-                    return;
-                }
-                if (line == null) {
-                    return;
-                }
-                String trimmed = line.trim();
-                if (!trimmed.isEmpty()) {
-                    commandManager.dispatch(this, ConsoleCommandSender.INSTANCE, trimmed);
-                }
-            }
-        }, "Console");
-        thread.setDaemon(true);
-        thread.start();
-    }
-
-    /** Keeps the main thread alive while the GUI window handles commands and shutdown. */
-    private void waitForStop() {
-        while (running) {
-            try {
-                Thread.sleep(250);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                return;
-            }
-        }
+        runConsoleLoop();
     }
 
     /**
@@ -539,7 +473,6 @@ public class Netherrack {
         closeWorld();
         Logger.info(Lang.current.get("server.closed"));
         running = false;
-        ServerGui.close();
         System.exit(0);
     }
 
@@ -554,6 +487,9 @@ public class Netherrack {
         worldClosed = true;
         if (autosave != null) {
             autosave.shutdownNow();
+        }
+        if (titleUpdater != null) {
+            titleUpdater.shutdownNow();
         }
         Logger.info(Lang.current.get("server.saving_level", config.get("level-name", "Bedrock level")));
         savePlayers();
@@ -656,9 +592,83 @@ public class Netherrack {
      * A tick that throws is logged and the next one runs anyway - an uncaught exception would
      * otherwise stop the schedule for good.
      */
+    private void recordTick(long nanos) {
+        lastTickMillis.set(System.currentTimeMillis());
+        long[] samples = recentTickNanos.get();
+        int index = recentTickCount.getAndIncrement() % TPS_SAMPLE_TICKS;
+        samples[index] = nanos;
+    }
+
+    private double getTicksPerSecond() {
+        long[] samples = recentTickNanos.get();
+        int count = Math.min(recentTickCount.get(), TPS_SAMPLE_TICKS);
+        if (count == 0) {
+            return 20.0;
+        }
+        long total = 0;
+        for (int i = 0; i < count; i++) {
+            total += samples[i];
+        }
+        if (total <= 0) {
+            return 20.0;
+        }
+        double averageNanos = (double) total / count;
+        double tps = 1_000_000_000.0 / Math.max(averageNanos, TICK_MILLIS * 1_000_000.0);
+        return Math.min(20.0, tps);
+    }
+
+    private double getTickLoadPercent() {
+        long[] samples = recentTickNanos.get();
+        int count = Math.min(recentTickCount.get(), TPS_SAMPLE_TICKS);
+        if (count == 0) {
+            return 0.0;
+        }
+        long total = 0;
+        for (int i = 0; i < count; i++) {
+            total += samples[i];
+        }
+        double averageMillis = ((double) total / count) / 1_000_000.0;
+        return Math.max(0.0, (averageMillis / TICK_MILLIS) * 100.0);
+    }
+
+    private void startTerminalTitle() {
+        if (!isWindows()) {
+            return;
+        }
+        titleUpdater = Executors.newSingleThreadScheduledExecutor(runnable -> new Thread(runnable, "Terminal title"));
+        titleUpdater.scheduleAtFixedRate(() -> {
+            try {
+                updateTerminalTitle();
+            } catch (RuntimeException e) {
+                Logger.debug("Could not update terminal title: " + e.getMessage());
+            }
+        }, 0, 1, TimeUnit.SECONDS);
+    }
+
+    private void updateTerminalTitle() {
+        int online = playerManager.getPlayers().size();
+        int max = config.getInt("max-players", 20);
+        Runtime runtime = Runtime.getRuntime();
+        long used = runtime.totalMemory() - runtime.freeMemory();
+        long maxMemory = runtime.maxMemory();
+        int memoryPercent = maxMemory > 0 ? (int) Math.round((used * 100.0) / maxMemory) : 0;
+        double tps = getTicksPerSecond();
+        double load = getTickLoadPercent();
+        String title = String.format(java.util.Locale.ROOT,
+                "Netherrack v%s | Online: %d/%d | Memory: %d%% | TPS: %.1f | Load: %.2f%%",
+                VERSION, online, max, memoryPercent, tps, load);
+        System.out.print("\u001B]0;" + title + "\u0007");
+        System.out.flush();
+    }
+
+    private static boolean isWindows() {
+        return System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
+    }
+
     private void startTicking() {
         ticker = Executors.newSingleThreadScheduledExecutor(runnable -> new Thread(runnable, "Server tick"));
         ticker.scheduleAtFixedRate(() -> {
+            long start = System.nanoTime();
             try {
                 // Chunks first, so what's shown below goes by the chunks clients have now.
                 chunkViews.tick();
@@ -677,6 +687,8 @@ public class Netherrack {
                 playerManager.updateEquipment();
             } catch (Exception e) {
                 Logger.error("Error during the server tick: " + e);
+            } finally {
+                recordTick(System.nanoTime() - start);
             }
         }, TICK_MILLIS, TICK_MILLIS, TimeUnit.MILLISECONDS);
     }

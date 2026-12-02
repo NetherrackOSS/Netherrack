@@ -12,8 +12,9 @@ import java.io.IOException;
  * Building a JLine system terminal does exactly that as a side effect - on Windows, via
  * the JNI provider (jline-terminal-jni), it calls SetConsoleMode with
  * ENABLE_VIRTUAL_TERMINAL_PROCESSING for us. This has to run once, early, before any
- * colored output is printed. The same terminal is where the console's prompt reads
- * commands from later (see Console).
+ * colored output is printed - even when the GUI is open, since log lines still go to the
+ * console window. The same terminal is where the console's prompt reads commands from
+ * later (see Console).
  */
 public final class AnsiSupport {
 
@@ -29,19 +30,22 @@ public final class AnsiSupport {
 
     /**
      * Whether output is going to a terminal that can show ANSI colors. JLine builds a "dumb"
-     * terminal when standard output is redirected, so a piped log gets no escape codes; before
-     * init runs, the Java console check is the best signal available.
+     * terminal when standard output is redirected, so a piped log gets no escape codes. A missing
+     * terminal means init never succeeded, in which case printing escapes would show them raw.
      */
     public static boolean supportsColors() {
         Terminal current = terminal;
-        if (current != null) {
-            String type = current.getType();
-            return type != null && !type.equalsIgnoreCase("dumb");
+        if (current == null) {
+            return false;
         }
-        return System.console() != null;
+        String type = current.getType();
+        return type != null && !type.equalsIgnoreCase("dumb");
     }
 
-    public static void init() {
+    public static synchronized void init() {
+        if (terminal != null) {
+            return;
+        }
         try {
             terminal = TerminalBuilder.builder()
                     .system(true)

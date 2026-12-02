@@ -113,9 +113,7 @@ public final class Logger {
             return;
         }
 
-        boolean terminalColors = config.useColors();
-        boolean guiColors = ServerGui.isOpen() && config.colorMode() != LoggingConfig.ColorMode.NEVER;
-        boolean colors = terminalColors || guiColors;
+        boolean colors = config.useColors();
         String time = now.format(config.timeFormat());
         String millis = String.format(Locale.ROOT, "%03d", now.getNano() / 1_000_000);
         Map<String, String> values = Map.of(
@@ -134,8 +132,7 @@ public final class Logger {
             line += RESET;
         }
         // Above the console's prompt, which is drawn again below it with whatever's been typed.
-        Console.print(terminalColors ? line : ColorCodes.stripAnsi(ColorCodes.strip(line)));
-        ServerGui.print(line);
+        Console.print(colors ? line : ColorCodes.stripAnsi(ColorCodes.strip(line)));
     }
 
     /** Writes the plain-text copy. The file's shape never changes with the console format. */
