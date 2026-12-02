@@ -1,6 +1,7 @@
 package com.netherrack.server.crafting;
 
 import com.netherrack.server.network.VanillaData;
+import com.netherrack.server.setup.Lang;
 import com.netherrack.server.util.Logger;
 import org.cloudburstmc.nbt.NbtMap;
 import org.cloudburstmc.nbt.NbtUtils;
@@ -259,11 +260,13 @@ public final class Recipes {
                 skipped++;
             }
         }
-        Logger.info("Loaded " + (shaped + shapeless + containers + multi + smithing) + " crafting recipes ("
-                + shaped + " shaped, " + shapeless + " shapeless, " + containers + " container-preserving, "
-                + multi + " multi, " + smithing + " smithing)"
-                + (skipped > 0 ? ", " + skipped + " skipped, for items this version doesn't have" : "")
-                + " in " + (System.currentTimeMillis() - start) + "ms");
+        int total = shaped + shapeless + containers + multi + smithing;
+        long elapsed = System.currentTimeMillis() - start;
+        String key = skipped > 0 ? "server.recipes.loaded.skipped" : "server.recipes.loaded";
+        Object[] params = skipped > 0
+                ? new Object[]{total, shaped, shapeless, containers, multi, smithing, skipped, elapsed}
+                : new Object[]{total, shaped, shapeless, containers, multi, smithing, elapsed};
+        Logger.info(Lang.current.get(key, toStrings(params)));
         // The client has its own built-in copy of vanilla's recipes, numbered from 1 just
         // like these are. Left alone, the two lists merge and every network id collides -
         // the client would craft with an id that means a different recipe here, and every
@@ -659,6 +662,14 @@ public final class Recipes {
         public boolean matches(List<ItemData> consumed, int crafts) {
             return consumeMatches(ingredients, consumed, crafts);
         }
+    }
+
+    private static String[] toStrings(Object[] values) {
+        String[] out = new String[values.length];
+        for (int i = 0; i < values.length; i++) {
+            out[i] = String.valueOf(values[i]);
+        }
+        return out;
     }
 
     /** A shaped recipe: a pattern of ingredients, row by row, with empty cells where the shape has spaces. */

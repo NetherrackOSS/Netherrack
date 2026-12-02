@@ -3,6 +3,7 @@ package com.netherrack.server.network;
 import com.netherrack.server.Netherrack;
 import com.netherrack.server.ServerConfig;
 import com.netherrack.server.player.PlayerManager;
+import com.netherrack.server.setup.Lang;
 import com.netherrack.server.util.Logger;
 import com.netherrack.server.util.NettyLogBridge;
 import com.netherrack.server.world.World;
@@ -109,7 +110,7 @@ public class NetherNetServer {
                 .handler(new ChannelInitializer<NetherNetServerChannel>() {
                     @Override
                     protected void initChannel(NetherNetServerChannel ch) {
-                        Logger.info("NetherNet server channel initialized.");
+                        Logger.info(Lang.current.get("netherrack.nethernet.initialized"));
                     }
                 })
                 .childHandler(new NetherNetServerInitializer() {
