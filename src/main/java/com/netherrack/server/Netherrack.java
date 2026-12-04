@@ -20,6 +20,7 @@ import com.netherrack.server.command.PardonCommand;
 import com.netherrack.server.command.PluginsCommand;
 import com.netherrack.server.command.ReloadCommand;
 import com.netherrack.server.command.StopCommand;
+import com.netherrack.server.command.SummonCommand;
 import com.netherrack.server.command.TimeCommand;
 import com.netherrack.server.command.TpCommand;
 import com.netherrack.server.command.VersionCommand;
@@ -27,6 +28,7 @@ import com.netherrack.server.command.WeatherCommand;
 import com.netherrack.server.command.WhitelistCommand;
 import com.netherrack.server.crafting.Recipes;
 import com.netherrack.server.entity.ItemEntities;
+import com.netherrack.server.entity.SnifferEntities;
 import com.netherrack.server.entity.TntEntities;
 import com.netherrack.server.network.ChunkViews;
 import com.netherrack.server.network.NetherNetServer;
@@ -86,6 +88,7 @@ public class Netherrack {
     private final PluginManagerImpl pluginManager;
     private World world;
     private ItemEntities itemEntities;
+    private SnifferEntities snifferEntities;
     private TntEntities tntEntities;
     private LiquidFlow liquidFlow;
     private ChunkViews chunkViews;
@@ -117,6 +120,7 @@ public class Netherrack {
 
         this.commandManager = new CommandManager();
         commandManager.register(new StopCommand());
+        commandManager.register(new SummonCommand());
         commandManager.register(new VersionCommand());
         commandManager.register(new HelpCommand());
         commandManager.register(new GamemodeCommand());
@@ -253,6 +257,10 @@ public class Netherrack {
         return itemEntities;
     }
 
+    public SnifferEntities getSnifferEntities() {
+        return snifferEntities;
+    }
+
     /** Lit TNT in the world, including the fuses ticked and the blasts they set off. */
     public TntEntities getTntEntities() {
         return tntEntities;
@@ -379,6 +387,7 @@ public class Netherrack {
         sleep(150);
         Logger.info(lang.get("server.opening", ip, port));
         itemEntities = new ItemEntities(this, world, playerManager);
+        snifferEntities = new SnifferEntities(this, world, playerManager);
         tntEntities = new TntEntities(this, world, playerManager);
         chunkViews = new ChunkViews(world);
         // The recipes load now rather than at a first player's join, so nobody waits for
@@ -675,6 +684,7 @@ public class Netherrack {
                 liquidFlow.tick();
                 tripwires.tick();
                 itemEntities.tick();
+                snifferEntities.tick();
                 tntEntities.tick();
                 for (Player player : playerManager.getPlayers()) {
                     PlayerSurvival survival = player.getSurvival();

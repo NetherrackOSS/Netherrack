@@ -599,6 +599,10 @@ public final class PlayerSurvival {
      * 4, stone and copper 5, iron 6, diamond 7, netherite 8), a pickaxe or shovel a
      * little less, and anything else hits as hard as a fist does.
      */
+    public static float meleeDamage(ItemData held) {
+        return attackDamage(held);
+    }
+
     private static float attackDamage(ItemData held) {
         if (held.isNull() || held.getDefinition() == null) {
             return 1;

@@ -897,13 +897,17 @@ public class NetherrackPacketHandler implements BedrockPacketHandler {
             return;
         }
         Player target = players.byEntityId(packet.getRuntimeEntityId());
-        if (target == null) {
-            return; // players are the only entities, so nothing else is there to hit
-        }
         int slot = packet.getHotbarSlot();
         ItemData held = slot >= 0 && slot < PlayerInventory.HOTBAR_SIZE
                 ? player.getInventory().get(slot) : ItemData.AIR;
-        survival.attack(target, held);
+        if (target != null) {
+            survival.attack(target, held);
+            return;
+        }
+        com.netherrack.server.entity.SnifferEntities sniffers = netherrack.getSnifferEntities();
+        if (sniffers != null) {
+            sniffers.attack(packet.getRuntimeEntityId(), Math.max(1, (int) PlayerSurvival.meleeDamage(held)), player.getPosition());
+        }
     }
 
     private boolean processItemUse(UseAction use) {

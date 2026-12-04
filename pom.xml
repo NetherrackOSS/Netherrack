@@ -24,7 +24,7 @@
         <!-- CloudburstMC libraries used for the NetherNet transport + Bedrock protocol layer.
              Credit: https://github.com/CloudburstMC/Network and https://github.com/CloudburstMC/Protocol
              Both are only published as snapshots right now (see the opencollab-snapshots
-             repository below) — their git release tags don't correspond to published
+             repository below) ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â their git release tags don't correspond to published
              Maven artifacts.
 
              NETHERNET MIGRATION: as of Bedrock 1.26.60, Mojang removed RakNet entirely from
@@ -37,7 +37,7 @@
              (libdatachannel-java), see the dependency below. -->
         <cloudburst.network.version>2.0.0.CR6-SNAPSHOT</cloudburst.network.version>
         <cloudburst.protocol.version>3.0.0.Beta15-SNAPSHOT</cloudburst.protocol.version>
-        <libdatachannel.version>0.24.6.0-20261127.134949-15</libdatachannel.version>
+        <libdatachannel.version>0.24.6.0-20261201.112142-16</libdatachannel.version>
     </properties>
 
     <!-- CloudburstMC's own repository. Despite what the READMEs imply, the release artifacts
@@ -88,7 +88,15 @@
         </dependency>
         <!-- NetherNet's native WebRTC backend (ICE/DTLS/SCTP). The "arch-detect" artifact
              pulls in the right native binary for whatever platform this is built/run on,
-             rather than needing a separate dependency per OS/architecture. -->
+             rather than needing a separate dependency per OS/architecture.
+             Pin the Java binding too: arch-detect's POM points at a floating SNAPSHOT, so
+             without this Maven can resolve a newer libdatachannel-java than the pinned
+             natives, which breaks JNI loading. -->
+        <dependency>
+            <groupId>dev.opencollab</groupId>
+            <artifactId>libdatachannel-java</artifactId>
+            <version>${libdatachannel.version}</version>
+        </dependency>
         <dependency>
             <groupId>dev.opencollab</groupId>
             <artifactId>libdatachannel-java-arch-detect</artifactId>
