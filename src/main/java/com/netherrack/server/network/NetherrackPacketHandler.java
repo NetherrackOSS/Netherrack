@@ -904,9 +904,9 @@ public class NetherrackPacketHandler implements BedrockPacketHandler {
             survival.attack(target, held);
             return;
         }
-        com.netherrack.server.entity.SnifferEntities sniffers = netherrack.getSnifferEntities();
-        if (sniffers != null) {
-            sniffers.attack(packet.getRuntimeEntityId(), Math.max(1, (int) PlayerSurvival.meleeDamage(held)), player.getPosition());
+        com.netherrack.server.entity.MobEntities mobs = netherrack.getMobEntities();
+        if (mobs != null) {
+            mobs.attack(packet.getRuntimeEntityId(), Math.max(1, (int) PlayerSurvival.meleeDamage(held)), player.getPosition());
         }
     }
 

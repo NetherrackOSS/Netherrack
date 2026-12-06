@@ -1,22 +1,19 @@
 package com.netherrack.server.command;
 
 import com.netherrack.server.Netherrack;
-import com.netherrack.server.entity.SnifferEntities;
+import com.netherrack.server.entity.MobEntities;
 import com.netherrack.server.player.Player;
 import org.cloudburstmc.math.vector.Vector3f;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
- * summon &lt;entity&gt; [x y z] - spawns a mob. This is intentionally small for now: only
- * the sniffer is supported, as the first mob in Netherrack. Coordinates are feet position
- * and may be relative to the sender's position with "~".
+ * summon &lt;entity&gt; [x y z] - spawns a supported mob. Coordinates are feet position and
+ * may be relative to the sender's position with "~".
  */
 public class SummonCommand implements Command {
 
     private static final String USAGE = "/summon <entity> [x y z]";
-    private static final String SNIFFER = "minecraft:sniffer";
 
     @Override
     public String getName() {
@@ -45,11 +42,8 @@ public class SummonCommand implements Command {
             return;
         }
 
-        String entity = args[0].toLowerCase(Locale.ROOT);
-        if (!entity.contains(":")) {
-            entity = "minecraft:" + entity;
-        }
-        if (!SNIFFER.equals(entity)) {
+        String entity = MobEntities.normalizeIdentifier(args[0]);
+        if (!MobEntities.isSupported(entity)) {
             sender.sendFailure("commands.summon.failed");
             return;
         }
@@ -76,12 +70,11 @@ public class SummonCommand implements Command {
             position = Vector3f.from(x, y, z);
         }
 
-        SnifferEntities sniffers = server.getSnifferEntities();
-        if (sniffers == null) {
+        MobEntities mobs = server.getMobEntities();
+        if (mobs == null || mobs.spawn(entity, position) == null) {
             sender.sendFailure("commands.summon.failed");
             return;
         }
-        sniffers.spawn(position);
         Command.broadcastCommandMessage(server, sender, "commands.summon.success");
     }
 

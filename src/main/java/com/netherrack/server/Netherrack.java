@@ -28,7 +28,7 @@ import com.netherrack.server.command.WeatherCommand;
 import com.netherrack.server.command.WhitelistCommand;
 import com.netherrack.server.crafting.Recipes;
 import com.netherrack.server.entity.ItemEntities;
-import com.netherrack.server.entity.SnifferEntities;
+import com.netherrack.server.entity.MobEntities;
 import com.netherrack.server.entity.TntEntities;
 import com.netherrack.server.network.ChunkViews;
 import com.netherrack.server.network.NetherNetServer;
@@ -88,7 +88,7 @@ public class Netherrack {
     private final PluginManagerImpl pluginManager;
     private World world;
     private ItemEntities itemEntities;
-    private SnifferEntities snifferEntities;
+    private MobEntities mobEntities;
     private TntEntities tntEntities;
     private LiquidFlow liquidFlow;
     private ChunkViews chunkViews;
@@ -257,8 +257,8 @@ public class Netherrack {
         return itemEntities;
     }
 
-    public SnifferEntities getSnifferEntities() {
-        return snifferEntities;
+    public MobEntities getMobEntities() {
+        return mobEntities;
     }
 
     /** Lit TNT in the world, including the fuses ticked and the blasts they set off. */
@@ -387,7 +387,8 @@ public class Netherrack {
         sleep(150);
         Logger.info(lang.get("server.opening", ip, port));
         itemEntities = new ItemEntities(this, world, playerManager);
-        snifferEntities = new SnifferEntities(this, world, playerManager);
+        mobEntities = new MobEntities(this, world, playerManager);
+        mobEntities.load();
         tntEntities = new TntEntities(this, world, playerManager);
         chunkViews = new ChunkViews(world);
         // The recipes load now rather than at a first player's join, so nobody waits for
@@ -501,6 +502,9 @@ public class Netherrack {
         }
         Logger.info(Lang.current.get("server.saving_level", config.get("level-name", "Bedrock level")));
         savePlayers();
+        if (mobEntities != null) {
+            mobEntities.save();
+        }
         world.saveLevelDat();
         world.close();
     }
@@ -522,6 +526,9 @@ public class Netherrack {
         autosave.scheduleWithFixedDelay(() -> {
             try {
                 savePlayers();
+                if (mobEntities != null) {
+                    mobEntities.save();
+                }
                 int saved = world.save();
                 world.saveLevelDat();
                 if (saved > 0) {
@@ -684,7 +691,7 @@ public class Netherrack {
                 liquidFlow.tick();
                 tripwires.tick();
                 itemEntities.tick();
-                snifferEntities.tick();
+                mobEntities.tick();
                 tntEntities.tick();
                 for (Player player : playerManager.getPlayers()) {
                     PlayerSurvival survival = player.getSurvival();

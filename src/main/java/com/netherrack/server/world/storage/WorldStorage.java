@@ -46,6 +46,10 @@ public final class WorldStorage implements Closeable {
     private static final byte CHUNK_VERSION = 42;
     /** FinalizedState: generation is done, so vanilla doesn't decorate the chunk again. */
     private static final int FINALIZED = 2;
+    /** World-global record for Netherrack's saved mobs. */
+    private static final byte[] MOBS_KEY = "netherrack:mobs".getBytes(StandardCharsets.UTF_8);
+    /** Legacy record from before mobs were stored generically. */
+    private static final byte[] LEGACY_SNIFFERS_KEY = "netherrack:sniffers".getBytes(StandardCharsets.UTF_8);
 
     static {
         // Reading the database through memory-mapped files leaves the files locked on
@@ -189,6 +193,37 @@ public final class WorldStorage implements Closeable {
     public void savePlayer(UUID uuid, NbtMap data) throws IOException {
         try {
             db.put(playerKey(uuid), writeCompounds(List.of(data)));
+        } catch (RuntimeException e) {
+            throw new IOException(e.getMessage(), e);
+        }
+    }
+
+    /** Mobs saved in this world, or an empty list when there are none. */
+    public List<NbtMap> loadMobs() throws IOException {
+        byte[] record = db.get(MOBS_KEY);
+        if (record == null) {
+            record = db.get(LEGACY_SNIFFERS_KEY);
+        }
+        if (record == null) {
+            return List.of();
+        }
+        try {
+            return readCompounds(record);
+        } catch (RuntimeException e) {
+            throw new IOException(e.getMessage(), e);
+        }
+    }
+
+    /** Saves all live mobs, replacing any previously saved mob list. */
+    public void saveMobs(List<NbtMap> mobs) throws IOException {
+        try {
+            if (mobs.isEmpty()) {
+                db.delete(MOBS_KEY);
+            } else {
+                db.put(MOBS_KEY, writeCompounds(mobs));
+            }
+            // Old per-mob-type record is superseded by the generic list.
+            db.delete(LEGACY_SNIFFERS_KEY);
         } catch (RuntimeException e) {
             throw new IOException(e.getMessage(), e);
         }

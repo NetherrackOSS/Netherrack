@@ -231,8 +231,9 @@ public class BlockInteraction {
             return true;
         }
         String heldId = held.isNull() || held.getDefinition() == null ? null : held.getDefinition().getIdentifier();
-        if ("minecraft:sniffer_spawn_egg".equals(heldId)) {
-            spawnSniffer(player, packet, slot, held, clicked, face);
+        String spawnEntity = spawnEggEntity(heldId);
+        if (spawnEntity != null) {
+            spawnMob(player, slot, held, spawnEntity, clicked, face);
             return true;
         }
         if (!held.isNull() && VanillaData.get().placedBlock(held) == null) {
@@ -369,13 +370,13 @@ public class BlockInteraction {
         }
     }
 
-    /** Whether an item is an empty bucket. */
-    private void spawnSniffer(Player player, UseData packet, int slot, ItemData held, Vector3i clicked, Face face) {
+    /** Spawns a supported mob from a spawn egg used on a block. */
+    private void spawnMob(Player player, int slot, ItemData held, String entityId, Vector3i clicked, Face face) {
         if (!player.mayBuild() || !inWorld(clicked) || !withinReach(player, clicked)) {
             undo(player, slot, face.from(clicked), clicked);
             return;
         }
-        if (netherrack.getSnifferEntities() == null) {
+        if (netherrack.getMobEntities() == null) {
             undo(player, slot, face.from(clicked), clicked);
             return;
         }
@@ -389,10 +390,23 @@ public class BlockInteraction {
             return;
         }
         Vector3f position = Vector3f.from(target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
-        netherrack.getSnifferEntities().spawn(position);
+        if (netherrack.getMobEntities().spawn(entityId, position) == null) {
+            undo(player, slot, target, clicked);
+            return;
+        }
         if (!player.isCreative()) {
             sendSlot(player, slot, player.getInventory().useOne(slot));
         }
+    }
+
+    private static String spawnEggEntity(String heldId) {
+        if ("minecraft:sniffer_spawn_egg".equals(heldId)) {
+            return "minecraft:sniffer";
+        }
+        if ("minecraft:cow_spawn_egg".equals(heldId)) {
+            return "minecraft:cow";
+        }
+        return null;
     }
 
     private static boolean isBucket(ItemData item) {

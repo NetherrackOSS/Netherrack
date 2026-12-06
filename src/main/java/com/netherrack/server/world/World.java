@@ -361,6 +361,31 @@ public class World {
         }
     }
 
+    /** Mobs saved in this world, or an empty list when there are none or they can't be read. */
+    public List<NbtMap> loadMobs() {
+        if (storage == null || closed) {
+            return List.of();
+        }
+        try {
+            return storage.loadMobs();
+        } catch (IOException e) {
+            Logger.error("Could not read mobs in \"" + name + "\": " + e.getMessage());
+            return List.of();
+        }
+    }
+
+    /** Saves the world's mobs. Does nothing once the world is closed. */
+    public synchronized void saveMobs(List<NbtMap> mobs) {
+        if (storage == null || closed) {
+            return;
+        }
+        try {
+            storage.saveMobs(mobs);
+        } catch (IOException e) {
+            Logger.error("Could not save mobs in \"" + name + "\": " + e.getMessage());
+        }
+    }
+
     /** Saves the world and closes its storage. Anything changed afterwards isn't saved. */
     public synchronized void close() {
         if (closed) {
